@@ -14,9 +14,24 @@ h1 {
 
 header p,
 #empty,
-.snippet-meta {
+.snippet-meta,
+.search-label {
   margin: 0;
   color: #475467;
+}
+
+.search-label {
+  display: block;
+  margin-top: 12px;
+}
+
+#search {
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 4px;
+  padding: 6px 8px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
 }
 
 #snippet-list {
@@ -37,4 +52,13 @@ header p,
 .snippet-text {
   margin: 0 0 4px;
   white-space: pre-wrap;
+}
+
+.delete-snippet {
+  margin-top: 8px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #ffffff;
+  padding: 4px 8px;
+  cursor: pointer;
 }

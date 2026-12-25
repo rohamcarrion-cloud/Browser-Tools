@@ -66,3 +66,53 @@ test("loadSnippets returns an empty list when storage is blank", async () => {
   const loaded = await snippetsApi.loadSnippets(storage);
   assert.deepEqual(loaded, []);
 });
+
+test("summarizeText keeps a short sentence and shortens a longer passage", () => {
+  assert.equal(snippetsApi.summarizeText("Short note."), "Short note.");
+  assert.equal(
+    snippetsApi.summarizeText("First sentence stays. Second sentence is dropped."),
+    "First sentence stays. …"
+  );
+});
+
+test("explainText reports word and sentence counts", () => {
+  const explanation = snippetsApi.explainText("Hello there. Second sentence.");
+  assert.match(explanation, /4 words/);
+  assert.match(explanation, /2 sentences/);
+  assert.match(explanation, /Hello there/);
+});
+
+test("toMarkdown includes the selection, title, and URL", () => {
+  const markdown = snippetsApi.toMarkdown({
+    text: "Saved words",
+    title: "Example",
+    url: "https://example.com/page",
+  });
+  assert.equal(markdown, "Saved words\n\n[Example](https://example.com/page)");
+});
+
+test("filterSnippets matches text, title, or URL", () => {
+  const snippets = [
+    snippetsApi.createSnippet({ text: "alpha note", title: "One", url: "https://a.example", id: "a" }),
+    snippetsApi.createSnippet({ text: "beta note", title: "Two", url: "https://b.example", id: "b" }),
+  ];
+
+  assert.deepEqual(
+    snippetsApi.filterSnippets(snippets, "beta").map((item) => item.id),
+    ["b"]
+  );
+  assert.deepEqual(
+    snippetsApi.filterSnippets(snippets, "a.example").map((item) => item.id),
+    ["a"]
+  );
+  assert.equal(snippetsApi.filterSnippets(snippets, "").length, 2);
+});
+
+test("deleteSnippet removes one saved item", async () => {
+  const storage = createMemoryStorage();
+  await snippetsApi.saveSnippet(storage, snippetsApi.createSnippet({ text: "keep", id: "keep" }));
+  await snippetsApi.saveSnippet(storage, snippetsApi.createSnippet({ text: "drop", id: "drop" }));
+
+  const remaining = await snippetsApi.deleteSnippet(storage, "drop");
+  assert.deepEqual(remaining.map((item) => item.id), ["keep"]);
+});

@@ -1,16 +1,15 @@
 # Roham Tools
 
-Roham Tools is a Chrome Manifest V3 extension for learning. You highlight text on a page, press **Alt+R**, and save that snippet in the browser. There is no backend.
-
-This first version is one complete path: select text, open the floating menu, save, then see the snippet in the popup.
+Roham Tools is a Chrome Manifest V3 extension for learning. You highlight text on a page and press **Alt+R**. A small menu can save, summarize, explain, or copy that text as Markdown. Saved snippets stay in the browser. There is no backend.
 
 ## Load it in Chrome
 
 1. Open `chrome://extensions`.
 2. Turn on **Developer mode**.
 3. Click **Load unpacked** and choose this folder.
-4. Open any webpage, highlight text, press **Alt+R**, then **Save**.
-5. Click the Roham Tools icon to open the popup and see saved snippets.
+4. Open any webpage, highlight text, and press **Alt+R**.
+5. Choose **Save**, **Summarize**, **Explain**, or **Copy Markdown**.
+6. Click the Roham Tools icon to search or delete saved snippets.
 
 On a Mac keyboard, Alt is the Option key.
 
@@ -28,9 +27,9 @@ Chrome extensions are small programs that the browser loads. This project is spl
 - the name is Roham Tools
 - the toolbar button opens `popup.html`
 - `content.js` and `content.css` run on every page (`"<all_urls>"`)
-- the extension may use `chrome.storage` (`"permissions": ["storage"]`)
+- the extension may use `chrome.storage` and write to the clipboard
 
-Manifest V3 also has a background service worker (`background.js`). This slice leaves it empty on purpose. Saving does not need a background script.
+Manifest V3 also has a background service worker (`background.js`). It stays empty on purpose. The menu actions and the popup do not need a background script.
 
 ### Content script
 
@@ -41,9 +40,14 @@ It:
 1. Remembers the latest non-empty selection (`mouseup` / `keyup`).
 2. Listens for **Alt+R**.
 3. Draws a small floating menu next to the selection.
-4. On **Save**, writes a snippet with `chrome.storage.local`.
+4. Runs the chosen action on the highlighted text.
 
-The menu also shows Summarize, Explain, and Copy Markdown. Those buttons are disabled until a later pass.
+The four actions are local:
+
+- **Save** writes a snippet with `chrome.storage.local`.
+- **Summarize** shows the first sentence of the selection in the menu.
+- **Explain** shows a short local note: word count, sentence count, and how the text starts.
+- **Copy Markdown** copies the selection plus a Markdown link with the page title and URL.
 
 `content.css` styles only that floating menu. The menu uses a very high `z-index` so it can sit above the page.
 
@@ -63,25 +67,28 @@ Each snippet looks like this:
 }
 ```
 
-`lib/snippets.js` holds the storage helpers: create a snippet, load the list, and save a new item at the front of the list. The content script and the popup both use these helpers. Unit tests use a fake storage object with the same `get` / `set` methods.
+`lib/snippets.js` holds the shared helpers: create, load, save, delete, search, summarize, explain, and Markdown. The content script and the popup both use these helpers. Unit tests use a fake storage object with the same `get` / `set` methods.
 
 ### Popup
 
-The popup is a tiny web page (`popup.html`, `popup.js`, `popup.css`) that opens when you click the toolbar icon. It reads `chrome.storage.local` and lists the saved snippets. Search and delete come later.
+The popup is a tiny web page (`popup.html`, `popup.js`, `popup.css`) that opens when you click the toolbar icon. It reads `chrome.storage.local`, lists the saved snippets, filters them as you type in Search, and deletes a snippet when you click **Delete**.
 
 ### Message flow
 
-This slice does not send messages between scripts. The content script and the popup share storage:
+This extension does not send messages between scripts. The content script and the popup share storage:
 
 ```text
 Page selection
     -> content script (Alt+R)
-    -> floating menu Save
-    -> chrome.storage.local  { snippets: [...] }
-    -> popup reads the same key and lists the items
+    -> floating menu
+         Save -----------> chrome.storage.local  { snippets: [...] }
+         Summarize ------> result text in the menu
+         Explain --------> result text in the menu
+         Copy Markdown --> clipboard
+    -> popup reads storage, then search / delete update the same key
 ```
 
-A later feature, such as Summarize, may use `chrome.runtime.sendMessage` if the work should happen in the background worker. Saving does not need that extra hop.
+Because Summarize and Explain run in the content script, they stay on the page and need no network request.
 
 ## Files
 
@@ -89,11 +96,11 @@ A later feature, such as Summarize, may use `chrome.runtime.sendMessage` if the 
 | --- | --- |
 | `manifest.json` | Extension declaration |
 | `background.js` | Empty Manifest V3 service worker |
-| `content.js` / `content.css` | Selection, Alt+R, floating menu, Save |
-| `lib/snippets.js` | Shared storage helpers |
-| `popup.html` / `popup.js` / `popup.css` | Saved snippet list |
-| `TASKS.md` | Checklist for this slice and later work |
-| `tests/` | Manifest check, storage tests, sample page |
+| `content.js` / `content.css` | Selection, Alt+R, floating menu, and menu actions |
+| `lib/snippets.js` | Shared storage and text helpers |
+| `popup.html` / `popup.js` / `popup.css` | Saved snippet list, search, and delete |
+| `TASKS.md` | Checklist |
+| `tests/` | Manifest check, unit tests, sample page |
 
 ## Checks
 
@@ -101,6 +108,6 @@ A later feature, such as Summarize, may use `chrome.runtime.sendMessage` if the 
 npm run check
 ```
 
-That validates the manifest and runs the storage unit tests. A full browser check is: load the unpacked extension, save a highlight, and confirm the popup lists it.
+That validates the manifest and runs the unit tests. A full browser check is: load the unpacked extension, use each menu action, then search and delete a snippet in the popup.
 
-`tests/browser-check.mjs` automates that path when Playwright is installed. Summarize, Explain, Copy Markdown, search, and delete are listed in `TASKS.md` for later.
+`tests/browser-check.mjs` automates that path when Playwright is installed.

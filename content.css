@@ -4,7 +4,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-width: 280px;
+  max-width: 320px;
   padding: 8px;
   border: 1px solid #d0d5dd;
   border-radius: 8px;
@@ -22,17 +22,21 @@
   cursor: pointer;
 }
 
-#roham-tools-menu button:hover:not(:disabled) {
+#roham-tools-menu button:hover {
   background: #eef2ff;
 }
 
-#roham-tools-menu button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-#roham-tools-menu .roham-tools-status {
+#roham-tools-menu .roham-tools-result {
   flex-basis: 100%;
   margin: 0;
   color: #027a48;
+}
+
+#roham-tools-menu .roham-tools-result[data-kind="summary"],
+#roham-tools-menu .roham-tools-result[data-kind="explain"] {
+  color: #101828;
+}
+
+#roham-tools-menu .roham-tools-result[data-kind="error"] {
+  color: #b42318;
 }

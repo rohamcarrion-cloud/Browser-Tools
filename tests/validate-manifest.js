@@ -16,6 +16,7 @@ function expect(condition, message) {
 expect(manifest.manifest_version === 3, "manifest_version must be 3");
 expect(manifest.name === "Roham Tools", "name must be Roham Tools");
 expect(Array.isArray(manifest.permissions) && manifest.permissions.includes("storage"), "storage permission is required");
+expect(manifest.permissions.includes("clipboardWrite"), "clipboardWrite permission is required for Copy Markdown");
 expect(manifest.action && manifest.action.default_popup === "popup.html", "popup.html must be the action popup");
 expect(Array.isArray(manifest.content_scripts) && manifest.content_scripts.length > 0, "content_scripts must be declared");
 

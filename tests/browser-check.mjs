@@ -7,6 +7,8 @@ import { chromium } from "playwright";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = readFileSync(join(root, "tests/fixtures/article.html"));
 const screenshotDir = process.env.SCREENSHOT_DIR || join(root, "test-results");
+const sampleText =
+  "Roham Tools saves highlighted text on a page. The floating menu can summarize or explain the selection. Copy Markdown includes the page title and URL.";
 
 const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -22,6 +24,7 @@ const userDataDir = process.env.CHROME_PROFILE_DIR || join("/tmp", "roham-tools-
 
 const context = await chromium.launchPersistentContext(userDataDir, {
   headless: false,
+  permissions: ["clipboard-read", "clipboard-write"],
   args: [
     `--disable-extensions-except=${root}`,
     `--load-extension=${root}`,
@@ -32,11 +35,26 @@ const context = await chromium.launchPersistentContext(userDataDir, {
 const result = {
   loaded: false,
   menuOpened: false,
+  summarized: false,
+  explained: false,
+  copiedMarkdown: false,
   saved: false,
   popupListed: false,
+  searched: false,
+  deleted: false,
   extensionId: null,
   notes: [],
 };
+
+async function openMenu(page) {
+  await page.locator("#sample").selectText();
+  await page.keyboard.down("Alt");
+  await page.keyboard.press("KeyR");
+  await page.keyboard.up("Alt");
+  const menu = page.locator("#roham-tools-menu");
+  await menu.waitFor({ state: "visible", timeout: 5000 });
+  return menu;
+}
 
 try {
   let worker = context.serviceWorkers()[0];
@@ -49,25 +67,43 @@ try {
   result.notes.push("Loaded unpacked extension " + extensionId);
 
   const page = await context.newPage();
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: pageUrl });
   await page.goto(pageUrl, { waitUntil: "domcontentloaded" });
   await page.locator("#sample").waitFor({ timeout: 10000 });
   result.notes.push("Fixture URL: " + page.url());
 
-  await page.locator("#sample").selectText();
-  await page.keyboard.down("Alt");
-  await page.keyboard.press("KeyR");
-  await page.keyboard.up("Alt");
-
-  const menu = page.locator("#roham-tools-menu");
-  await menu.waitFor({ state: "visible", timeout: 5000 });
+  let menu = await openMenu(page);
   result.menuOpened = true;
-  await page.screenshot({ path: join(screenshotDir, "menu.png") });
-
   const labels = await menu.locator("button").allTextContents();
   result.notes.push("Menu buttons: " + labels.join(", "));
+  await page.screenshot({ path: join(screenshotDir, "menu.png") });
+
+  await menu.locator('[data-action="summarize"]').click();
+  const summary = await menu.locator('.roham-tools-result[data-kind="summary"]').textContent();
+  result.summarized = summary === "Roham Tools saves highlighted text on a page. …";
+  result.notes.push("Summary: " + summary);
+  await page.screenshot({ path: join(screenshotDir, "summarize.png") });
+
+  await menu.locator('[data-action="explain"]').click();
+  const explanation = await menu.locator('.roham-tools-result[data-kind="explain"]').textContent();
+  result.explained = /words/.test(explanation) && /sentences/.test(explanation);
+  result.notes.push("Explain: " + explanation);
+  await page.screenshot({ path: join(screenshotDir, "explain.png") });
+
+  await menu.locator('[data-action="copy-markdown"]').click();
+  await menu.locator('.roham-tools-result[data-kind="status"]').waitFor({ timeout: 5000 });
+  const copiedStatus = await menu.locator(".roham-tools-result").textContent();
+  const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+  result.copiedMarkdown =
+    copiedStatus === "Copied Markdown" &&
+    clipboard.includes(sampleText) &&
+    clipboard.includes("Roham Tools fixture") &&
+    clipboard.includes(pageUrl);
+  result.notes.push("Clipboard: " + JSON.stringify(clipboard));
+  await page.screenshot({ path: join(screenshotDir, "copy-markdown.png") });
 
   await menu.locator('[data-action="save"]').click();
-  await page.locator("#roham-tools-menu .roham-tools-status").waitFor({ timeout: 5000 });
+  await page.locator('#roham-tools-menu .roham-tools-result[data-kind="status"]').waitFor({ timeout: 5000 });
   result.saved = true;
   await page.screenshot({ path: join(screenshotDir, "saved.png") });
 
@@ -75,9 +111,30 @@ try {
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   await popup.locator("#snippet-list li").first().waitFor({ timeout: 5000 });
   const listed = await popup.locator(".snippet-text").first().textContent();
-  result.popupListed = listed.includes("Roham Tools should save this highlighted sentence.");
+  result.popupListed = listed.includes("Roham Tools saves highlighted text on a page.");
   result.notes.push("Popup text: " + listed);
   await popup.screenshot({ path: join(screenshotDir, "popup.png") });
+
+  await popup.locator("#search").fill("no-such-snippet");
+  await popup.locator("#empty").waitFor({ state: "visible", timeout: 5000 });
+  const emptySearch = await popup.locator("#empty").textContent();
+  await popup.screenshot({ path: join(screenshotDir, "search-miss.png") });
+
+  await popup.locator("#search").fill("floating menu");
+  await popup.locator("#snippet-list li").first().waitFor({ timeout: 5000 });
+  const searchHit = await popup.locator(".snippet-text").first().textContent();
+  result.searched = emptySearch === "No matching snippets." && searchHit.includes("floating menu");
+  result.notes.push("Search miss: " + emptySearch + "; hit: " + searchHit);
+  await popup.screenshot({ path: join(screenshotDir, "search-hit.png") });
+
+  await popup.locator(".delete-snippet").click();
+  await popup.locator("#empty").waitFor({ state: "visible", timeout: 5000 });
+  await popup.locator("#search").fill("");
+  const afterDelete = await popup.locator("#snippet-list li").count();
+  const emptyAfterDelete = await popup.locator("#empty").textContent();
+  result.deleted = afterDelete === 0 && emptyAfterDelete === "No snippets yet.";
+  result.notes.push("After delete: " + emptyAfterDelete);
+  await popup.screenshot({ path: join(screenshotDir, "deleted.png") });
 } catch (error) {
   result.notes.push(String(error && error.stack ? error.stack : error));
 } finally {
@@ -87,6 +144,16 @@ try {
 }
 
 console.log(JSON.stringify(result, null, 2));
-if (!result.loaded || !result.menuOpened || !result.saved || !result.popupListed) {
+if (
+  !result.loaded ||
+  !result.menuOpened ||
+  !result.summarized ||
+  !result.explained ||
+  !result.copiedMarkdown ||
+  !result.saved ||
+  !result.popupListed ||
+  !result.searched ||
+  !result.deleted
+) {
   process.exit(1);
 }

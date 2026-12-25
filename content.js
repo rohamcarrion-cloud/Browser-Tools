@@ -31,6 +31,13 @@
     menu.style.left = left + "px";
   }
 
+  function showResult(menu, message, kind) {
+    const result = menu.querySelector(".roham-tools-result");
+    result.hidden = false;
+    result.dataset.kind = kind || "status";
+    result.textContent = message;
+  }
+
   async function saveCurrentSnippet(text) {
     const snippet = RohamSnippets.createSnippet({
       text,
@@ -38,6 +45,16 @@
       title: document.title,
     });
     await RohamSnippets.saveSnippet(chrome.storage.local, snippet);
+  }
+
+  async function copyMarkdown(text) {
+    const markdown = RohamSnippets.toMarkdown({
+      text,
+      title: document.title,
+      url: location.href,
+    });
+    await navigator.clipboard.writeText(markdown);
+    return markdown;
   }
 
   function showMenu(info) {
@@ -48,28 +65,49 @@
     menu.setAttribute("role", "menu");
     menu.innerHTML = [
       '<button type="button" data-action="save">Save</button>',
-      '<button type="button" data-action="summarize" disabled title="Coming later">Summarize</button>',
-      '<button type="button" data-action="explain" disabled title="Coming later">Explain</button>',
-      '<button type="button" data-action="copy-markdown" disabled title="Coming later">Copy Markdown</button>',
-      '<p class="roham-tools-status" hidden></p>',
+      '<button type="button" data-action="summarize">Summarize</button>',
+      '<button type="button" data-action="explain">Explain</button>',
+      '<button type="button" data-action="copy-markdown">Copy Markdown</button>',
+      '<p class="roham-tools-result" hidden></p>',
     ].join("");
 
     placeMenu(menu, info.rect);
     document.documentElement.appendChild(menu);
 
-    const status = menu.querySelector(".roham-tools-status");
     menu.querySelector('[data-action="save"]').addEventListener("click", async (event) => {
       event.preventDefault();
       event.stopPropagation();
       try {
         await saveCurrentSnippet(info.text);
-        status.hidden = false;
-        status.textContent = "Saved";
+        showResult(menu, "Saved", "status");
         setTimeout(hideMenu, 700);
       } catch (error) {
-        status.hidden = false;
-        status.textContent = "Could not save";
+        showResult(menu, "Could not save", "error");
         console.error("Roham Tools save failed", error);
+      }
+    });
+
+    menu.querySelector('[data-action="summarize"]').addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      showResult(menu, RohamSnippets.summarizeText(info.text), "summary");
+    });
+
+    menu.querySelector('[data-action="explain"]').addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      showResult(menu, RohamSnippets.explainText(info.text), "explain");
+    });
+
+    menu.querySelector('[data-action="copy-markdown"]').addEventListener("click", async (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      try {
+        await copyMarkdown(info.text);
+        showResult(menu, "Copied Markdown", "status");
+      } catch (error) {
+        showResult(menu, "Could not copy", "error");
+        console.error("Roham Tools copy failed", error);
       }
     });
   }
