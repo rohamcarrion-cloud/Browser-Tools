@@ -116,3 +116,48 @@ test("deleteSnippet removes one saved item", async () => {
   const remaining = await snippetsApi.deleteSnippet(storage, "drop");
   assert.deepEqual(remaining.map((item) => item.id), ["keep"]);
 });
+
+test("overlapping saves can drop a snippet unless writes are queued", async () => {
+  function createSlowStorage() {
+    const data = {};
+    return {
+      async get(key) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return { [key]: data[key] };
+      },
+      async set(values) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        Object.assign(data, values);
+      },
+    };
+  }
+
+  const raced = createSlowStorage();
+  await Promise.all([
+    snippetsApi.saveSnippet(raced, snippetsApi.createSnippet({ text: "one", id: "one" })),
+    snippetsApi.saveSnippet(raced, snippetsApi.createSnippet({ text: "two", id: "two" })),
+  ]);
+  const racedList = await snippetsApi.loadSnippets(raced);
+  assert.equal(racedList.length, 1);
+
+  const queued = createSlowStorage();
+  let chain = Promise.resolve();
+  function enqueue(task) {
+    const next = chain.then(task, task);
+    chain = next.then(
+      () => {},
+      () => {}
+    );
+    return next;
+  }
+
+  await Promise.all([
+    enqueue(() => snippetsApi.saveSnippet(queued, snippetsApi.createSnippet({ text: "one", id: "one" }))),
+    enqueue(() => snippetsApi.saveSnippet(queued, snippetsApi.createSnippet({ text: "two", id: "two" }))),
+  ]);
+  const queuedList = await snippetsApi.loadSnippets(queued);
+  assert.deepEqual(
+    queuedList.map((item) => item.id).sort(),
+    ["one", "two"]
+  );
+});

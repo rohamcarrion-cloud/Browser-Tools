@@ -49,8 +49,14 @@
       remove.className = "delete-snippet";
       remove.textContent = "Delete";
       remove.addEventListener("click", async () => {
-        snippets = await RohamSnippets.deleteSnippet(chrome.storage.local, snippet.id);
-        render();
+        const response = await chrome.runtime.sendMessage({
+          type: "deleteSnippet",
+          id: snippet.id,
+        });
+        if (response && response.ok) {
+          snippets = response.snippets;
+          render();
+        }
       });
 
       item.append(text, meta, remove);

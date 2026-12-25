@@ -44,7 +44,10 @@
       url: location.href,
       title: document.title,
     });
-    await RohamSnippets.saveSnippet(chrome.storage.local, snippet);
+    const response = await chrome.runtime.sendMessage({ type: "saveSnippet", snippet });
+    if (!response || !response.ok) {
+      throw new Error((response && response.error) || "Save failed");
+    }
   }
 
   async function copyMarkdown(text) {

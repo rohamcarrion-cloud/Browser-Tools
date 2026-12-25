@@ -20,4 +20,4 @@ Mark an item complete only after it has been checked.
 - [x] Search saved snippets in the popup — miss showed "No matching snippets."; "floating menu" found the snippet
 - [x] Delete saved snippets from the popup — Delete cleared the list and showed "No snippets yet."
 - [x] README describes the completed architecture — README.md updated
-- [x] `npm run check` and unpacked-extension browser check cover the new actions — 9/9 unit tests passed; browser check passed
+- [x] `npm run check` and unpacked-extension browser check cover the new actions — 10/10 unit tests passed; browser check passed

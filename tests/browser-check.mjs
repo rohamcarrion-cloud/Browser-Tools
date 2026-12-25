@@ -72,6 +72,14 @@ try {
   await page.locator("#sample").waitFor({ timeout: 10000 });
   result.notes.push("Fixture URL: " + page.url());
 
+  const popup = await context.newPage();
+  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.evaluate(() => chrome.storage.local.set({ snippets: [] }));
+  await popup.reload();
+  await popup.locator("#empty").waitFor({ state: "visible", timeout: 5000 });
+  result.notes.push("Cleared stored snippets before save");
+  await page.bringToFront();
+
   let menu = await openMenu(page);
   result.menuOpened = true;
   const labels = await menu.locator("button").allTextContents();
@@ -104,14 +112,17 @@ try {
 
   await menu.locator('[data-action="save"]').click();
   await page.locator('#roham-tools-menu .roham-tools-result[data-kind="status"]').waitFor({ timeout: 5000 });
-  result.saved = true;
+  const savedStatus = await page.locator('#roham-tools-menu .roham-tools-result[data-kind="status"]').textContent();
+  result.saved = savedStatus === "Saved";
+  result.notes.push("Save status: " + savedStatus);
   await page.screenshot({ path: join(screenshotDir, "saved.png") });
 
-  const popup = await context.newPage();
-  await popup.goto(`chrome-extension://${extensionId}/popup.html`);
+  await popup.bringToFront();
+  await popup.reload();
   await popup.locator("#snippet-list li").first().waitFor({ timeout: 5000 });
+  const listedCount = await popup.locator("#snippet-list li").count();
   const listed = await popup.locator(".snippet-text").first().textContent();
-  result.popupListed = listed.includes("Roham Tools saves highlighted text on a page.");
+  result.popupListed = listedCount === 1 && listed.includes("Roham Tools saves highlighted text on a page.");
   result.notes.push("Popup text: " + listed);
   await popup.screenshot({ path: join(screenshotDir, "popup.png") });
 

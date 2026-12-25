@@ -29,7 +29,7 @@ Chrome extensions are small programs that the browser loads. This project is spl
 - `content.js` and `content.css` run on every page (`"<all_urls>"`)
 - the extension may use `chrome.storage` and write to the clipboard
 
-Manifest V3 also has a background service worker (`background.js`). It stays empty on purpose. The menu actions and the popup do not need a background script.
+Manifest V3 also has a background service worker (`background.js`). Save and Delete send a message to this worker so only one write runs at a time. That keeps two tabs from overwriting each other's snippets.
 
 ### Content script
 
@@ -44,7 +44,7 @@ It:
 
 The four actions are local:
 
-- **Save** writes a snippet with `chrome.storage.local`.
+- **Save** asks the background worker to store the snippet.
 - **Summarize** shows the first sentence of the selection in the menu.
 - **Explain** shows a short local note: word count, sentence count, and how the text starts.
 - **Copy Markdown** copies the selection plus a Markdown link with the page title and URL.
@@ -67,25 +67,26 @@ Each snippet looks like this:
 }
 ```
 
-`lib/snippets.js` holds the shared helpers: create, load, save, delete, search, summarize, explain, and Markdown. The content script and the popup both use these helpers. Unit tests use a fake storage object with the same `get` / `set` methods.
+`lib/snippets.js` holds the shared helpers: create, load, save, delete, search, summarize, explain, and Markdown. The background worker uses the save and delete helpers. The content script and popup use the text and search helpers. Unit tests use a fake storage object with the same `get` / `set` methods.
 
 ### Popup
 
-The popup is a tiny web page (`popup.html`, `popup.js`, `popup.css`) that opens when you click the toolbar icon. It reads `chrome.storage.local`, lists the saved snippets, filters them as you type in Search, and deletes a snippet when you click **Delete**.
+The popup is a tiny web page (`popup.html`, `popup.js`, `popup.css`) that opens when you click the toolbar icon. It reads `chrome.storage.local`, lists the saved snippets, and filters them as you type in Search. **Delete** asks the background worker to remove that snippet.
 
 ### Message flow
 
-This extension does not send messages between scripts. The content script and the popup share storage:
+Summarize, Explain, and Copy Markdown stay in the content script. Save and Delete go through the background worker:
 
 ```text
 Page selection
     -> content script (Alt+R)
     -> floating menu
-         Save -----------> chrome.storage.local  { snippets: [...] }
+         Save -----------> background worker -> chrome.storage.local
          Summarize ------> result text in the menu
          Explain --------> result text in the menu
          Copy Markdown --> clipboard
-    -> popup reads storage, then search / delete update the same key
+    -> popup reads storage
+    -> Delete -----------> background worker -> chrome.storage.local
 ```
 
 Because Summarize and Explain run in the content script, they stay on the page and need no network request.
@@ -95,7 +96,7 @@ Because Summarize and Explain run in the content script, they stay on the page a
 | File | Role |
 | --- | --- |
 | `manifest.json` | Extension declaration |
-| `background.js` | Empty Manifest V3 service worker |
+| `background.js` | Serializes Save and Delete writes |
 | `content.js` / `content.css` | Selection, Alt+R, floating menu, and menu actions |
 | `lib/snippets.js` | Shared storage and text helpers |
 | `popup.html` / `popup.js` / `popup.css` | Saved snippet list, search, and delete |
