@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Roham Tools</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <h1>Saved snippets</h1>
+      <p>Highlight text on a page, then press Alt+R.</p>
+    </header>
+    <label class="search-label" for="search">Search</label>
+    <input id="search" type="search" placeholder="Filter saved snippets" />
+    <p id="empty" hidden>No snippets yet.</p>
+    <ul id="snippet-list"></ul>
+    <script src="lib/snippets.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>
