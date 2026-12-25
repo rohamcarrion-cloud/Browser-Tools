@@ -4,7 +4,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-width: 320px;
+  max-width: 380px;
   padding: 8px;
   border: 1px solid #d0d5dd;
   border-radius: 8px;
@@ -30,6 +30,7 @@
   flex-basis: 100%;
   margin: 0;
   color: #027a48;
+  white-space: pre-wrap;
 }
 
 #roham-tools-menu .roham-tools-result[data-kind="summary"],

@@ -45,8 +45,8 @@ It:
 The four actions are local:
 
 - **Save** asks the background worker to store the snippet.
-- **Summarize** shows the first sentence of the selection in the menu.
-- **Explain** shows a short local note: word count, sentence count, and how the text starts.
+- **Summarize** builds a short extract from the whole selection. It keeps the first sentence, the last sentence, and one middle sentence that shares the most important words with the rest of the passage. If that extract is still as long as the original, it drops the middle sentence or shortens the text. Short selections stay unchanged.
+- **Explain** restates the selection sentence by sentence in plainer words, using a small local word list. Word and sentence counts are extra detail under that restatement. This is a limited local rewrite, not a language model, so it cannot understand every passage.
 - **Copy Markdown** copies the selection plus a Markdown link with the page title and URL.
 
 `content.css` styles only that floating menu. The menu uses a very high `z-index` so it can sit above the page.
@@ -89,7 +89,7 @@ Page selection
     -> Delete -----------> background worker -> chrome.storage.local
 ```
 
-Because Summarize and Explain run in the content script, they stay on the page and need no network request.
+Because Summarize and Explain run in the content script, they stay on the page and need no network request. They do not call an API and they do not use a model.
 
 ## Files
 

@@ -14,8 +14,8 @@ Mark an item complete only after it has been checked.
 
 ## Full extension
 
-- [x] Summarize menu action — menu showed "Roham Tools saves highlighted text on a page. …"
-- [x] Explain menu action — menu showed word count, sentence count, and the opening words
+- [x] Summarize menu action — extract kept the first, a later, and the last sentence, and was shorter than the selection
+- [x] Explain menu action — menu restated each sentence in plain language, with counts as extra detail
 - [x] Copy Markdown menu action — clipboard contained the selection, page title, and URL
 - [x] Search saved snippets in the popup — miss showed "No matching snippets."; "floating menu" found the snippet
 - [x] Delete saved snippets from the popup — Delete cleared the list and showed "No snippets yet."

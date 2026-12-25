@@ -67,19 +67,29 @@ test("loadSnippets returns an empty list when storage is blank", async () => {
   assert.deepEqual(loaded, []);
 });
 
-test("summarizeText keeps a short sentence and shortens a longer passage", () => {
+test("summarizeText keeps a short sentence and condenses a longer passage", () => {
+  const passage =
+    "Roham Tools saves highlighted text on a page so you can find it later. The floating menu can summarize a long passage by keeping the most useful sentences. Explain restates each sentence in plainer words. Copy Markdown includes the page title and URL. Search and delete happen in the popup after you save a snippet.";
+  const summary = snippetsApi.summarizeText(passage);
+
   assert.equal(snippetsApi.summarizeText("Short note."), "Short note.");
-  assert.equal(
-    snippetsApi.summarizeText("First sentence stays. Second sentence is dropped."),
-    "First sentence stays. …"
-  );
+  assert.ok(summary.length < passage.length);
+  assert.match(summary, /Roham Tools saves highlighted text/);
+  assert.match(summary, /Search and delete happen in the popup/);
+  assert.notEqual(summary, "Roham Tools saves highlighted text on a page so you can find it later.");
 });
 
-test("explainText reports word and sentence counts", () => {
-  const explanation = snippetsApi.explainText("Hello there. Second sentence.");
-  assert.match(explanation, /4 words/);
-  assert.match(explanation, /2 sentences/);
-  assert.match(explanation, /Hello there/);
+test("explainText restates the selection in plain language", () => {
+  const explanation = snippetsApi.explainText(
+    "The popup can summarize a highlighted snippet. Copy Markdown uses the page URL."
+  );
+  assert.match(explanation, /In plain language/);
+  assert.match(explanation, /small window/);
+  assert.match(explanation, /selected/);
+  assert.match(explanation, /saved note/);
+  assert.match(explanation, /formatted text/i);
+  assert.match(explanation, /page address/i);
+  assert.match(explanation, /Extra detail: 13 words in 2 sentences/);
 });
 
 test("toMarkdown includes the selection, title, and URL", () => {

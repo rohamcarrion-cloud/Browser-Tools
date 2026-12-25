@@ -8,7 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = readFileSync(join(root, "tests/fixtures/article.html"));
 const screenshotDir = process.env.SCREENSHOT_DIR || join(root, "test-results");
 const sampleText =
-  "Roham Tools saves highlighted text on a page. The floating menu can summarize or explain the selection. Copy Markdown includes the page title and URL.";
+  "Roham Tools saves highlighted text on a page so you can find it later. The floating menu can summarize a long passage by keeping the most useful sentences. Explain restates each sentence in plainer words. Copy Markdown includes the page title and URL. Search and delete happen in the popup after you save a snippet.";
 
 const server = createServer((req, res) => {
   res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
@@ -88,13 +88,24 @@ try {
 
   await menu.locator('[data-action="summarize"]').click();
   const summary = await menu.locator('.roham-tools-result[data-kind="summary"]').textContent();
-  result.summarized = summary === "Roham Tools saves highlighted text on a page. …";
+  result.summarized =
+    summary.length < sampleText.length &&
+    summary.includes("Roham Tools saves highlighted text") &&
+    summary.includes("Search and delete happen in the popup") &&
+    summary !== sampleText;
   result.notes.push("Summary: " + summary);
   await page.screenshot({ path: join(screenshotDir, "summarize.png") });
 
   await menu.locator('[data-action="explain"]').click();
   const explanation = await menu.locator('.roham-tools-result[data-kind="explain"]').textContent();
-  result.explained = /words/.test(explanation) && /sentences/.test(explanation);
+  result.explained =
+    explanation.includes("In plain language") &&
+    explanation.includes("selected text") &&
+    explanation.includes("small window") &&
+    /formatted text/i.test(explanation) &&
+    explanation.includes("address") &&
+    explanation.includes("saved note") &&
+    explanation.includes("Extra detail:");
   result.notes.push("Explain: " + explanation);
   await page.screenshot({ path: join(screenshotDir, "explain.png") });
 
@@ -122,7 +133,7 @@ try {
   await popup.locator("#snippet-list li").first().waitFor({ timeout: 5000 });
   const listedCount = await popup.locator("#snippet-list li").count();
   const listed = await popup.locator(".snippet-text").first().textContent();
-  result.popupListed = listedCount === 1 && listed.includes("Roham Tools saves highlighted text on a page.");
+  result.popupListed = listedCount === 1 && listed.includes("Roham Tools saves highlighted text on a page so you can find it later.");
   result.notes.push("Popup text: " + listed);
   await popup.screenshot({ path: join(screenshotDir, "popup.png") });
 
@@ -131,10 +142,10 @@ try {
   const emptySearch = await popup.locator("#empty").textContent();
   await popup.screenshot({ path: join(screenshotDir, "search-miss.png") });
 
-  await popup.locator("#search").fill("floating menu");
+  await popup.locator("#search").fill("useful sentences");
   await popup.locator("#snippet-list li").first().waitFor({ timeout: 5000 });
   const searchHit = await popup.locator(".snippet-text").first().textContent();
-  result.searched = emptySearch === "No matching snippets." && searchHit.includes("floating menu");
+  result.searched = emptySearch === "No matching snippets." && searchHit.includes("useful sentences");
   result.notes.push("Search miss: " + emptySearch + "; hit: " + searchHit);
   await popup.screenshot({ path: join(screenshotDir, "search-hit.png") });
 
